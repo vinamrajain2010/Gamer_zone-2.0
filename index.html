@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GamerZone | Ultimate Platform</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:Segoe UI,system-ui;background:#020617;color:#e2e8f0}
+
+    header{position:sticky;top:0;background:#020617;border-bottom:2px solid #22c55e;z-index:10}
+    nav{display:flex;justify-content:space-between;align-items:center;width:92%;margin:auto;padding:12px 0}
+    nav h2{color:#22c55e}
+    nav ul{display:flex;gap:18px;list-style:none}
+    nav a{color:#cbd5f5;text-decoration:none}
+
+    .hero{height:55vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+    .hero h1{font-size:2.6rem;color:#22c55e}
+    .hero p{opacity:.8}
+
+    .section{max-width:1100px;margin:auto;padding:40px 16px}
+
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:22px}
+    .card{background:#020617;border:1px solid #1e293b;border-radius:12px;padding:16px;box-shadow:0 0 0 transparent;transition:.25s}
+    .card:hover{transform:translateY(-6px);box-shadow:0 0 20px #22c55e33}
+
+    canvas{background:#000;border-radius:8px;margin-top:10px}
+
+    button{padding:10px 16px;border:none;border-radius:8px;background:#22c55e;color:#000;font-weight:600;cursor:pointer}
+    button.secondary{background:#1e293b;color:#e2e8f0}
+
+    input{padding:10px;border-radius:8px;border:none;margin:6px}
+
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center}
+
+    .leaderboard p{margin:4px 0}
+
+    .badge{font-size:.8rem;padding:4px 8px;border-radius:999px;background:#1e293b}
+
+    footer{margin-top:30px;border-top:1px solid #1e293b;padding:16px;text-align:center;color:#94a3b8}
+  </style>
+</head>
+<body>
+<header>
+  <nav>
+    <h2>GamerZone</h2>
+    <ul>
+      <li><a href="#">Home</a></li>
+      <li><a href="#games">Games</a></li>
+      <li><a href="#leaderboard">Leaderboard</a></li>
+    </ul>
+  </nav>
+</header>
+
+<section class="hero">
+  <h1>Ultimate Gaming Platform</h1>
+  <p>Login • Play • Compete • Save Progress</p>
+</section>
+
+<section class="section">
+  <h2>Account</h2>
+  <div class="row">
+    <input id="username" placeholder="Enter username">
+    <button onclick="login()">Login</button>
+    <button class="secondary" onclick="logout()">Logout</button>
+  </div>
+  <p id="welcome"></p>
+</section>
+
+<section id="games" class="section">
+  <h2>Games</h2>
+  <div class="grid">
+
+    <!-- Snake -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3>Snake</h3>
+        <span class="badge" id="snakeScore">Score: 0</span>
+      </div>
+      <canvas id="snake" width="320" height="320"></canvas>
+      <div class="row">
+        <button onclick="resetSnake()">Restart</button>
+      </div>
+    </div>
+
+    <!-- Click Speed -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3>Click Speed</h3>
+        <span class="badge" id="clickScore">Score: 0</span>
+      </div>
+      <p>Click anywhere for 5 seconds</p>
+      <button onclick="startClickGame()">Start</button>
+    </div>
+
+    <!-- Dodge Game -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h3>Dodge</h3>
+        <span class="badge" id="dodgeScore">Score: 0</span>
+      </div>
+      <canvas id="dodge" width="320" height="320"></canvas>
+      <p>Move with arrow keys, avoid blocks</p>
+    </div>
+
+  </div>
+</section>
+
+<section id="leaderboard" class="section">
+  <h2>Leaderboard</h2>
+  <div class="leaderboard" id="leaderboardList"></div>
+</section>
+
+<footer>© 2026 GamerZone • Ultimate Edition</footer>
+
+<script>
+// ===== Account =====
+let currentUser = localStorage.getItem('user') || "";
+if(currentUser) document.getElementById('welcome').innerText = 'Welcome, '+currentUser;
+function login(){
+  const name = document.getElementById('username').value.trim();
+  if(!name) return;
+  currentUser=name; localStorage.setItem('user',name);
+  document.getElementById('welcome').innerText='Welcome, '+name;
+}
+function logout(){ currentUser=""; localStorage.removeItem('user'); document.getElementById('welcome').innerText='Logged out'; }
+
+// ===== Leaderboard =====
+function saveScore(game, score){
+  if(!currentUser){ alert('Login first'); return; }
+  let scores = JSON.parse(localStorage.getItem('scores')||'[]');
+  scores.push({name:currentUser, game, score});
+  scores.sort((a,b)=>b.score-a.score);
+  localStorage.setItem('scores', JSON.stringify(scores));
+  displayLeaderboard();
+}
+function displayLeaderboard(){
+  let scores = JSON.parse(localStorage.getItem('scores')||'[]');
+  let html='';
+  scores.slice(0,8).forEach((s,i)=>{
+    html += `<p>${i+1}. ${s.name} • ${s.game} • ${s.score}</p>`;
+  });
+  document.getElementById('leaderboardList').innerHTML = html || '<p>No scores yet</p>';
+}
+displayLeaderboard();
+
+// ===== Snake =====
+const sc = document.getElementById('snake');
+const sctx = sc.getContext('2d');
+let snake=[{x:160,y:160}], food={x:80,y:80}, dx=10, dy=0, sScore=0;
+function resetSnake(){ snake=[{x:160,y:160}]; dx=10; dy=0; sScore=0; updateSnakeScore(); }
+function updateSnakeScore(){ document.getElementById('snakeScore').innerText='Score: '+sScore }
+function snakeLoop(){
+  sctx.clearRect(0,0,320,320);
+  sctx.fillStyle='lime'; snake.forEach(p=>sctx.fillRect(p.x,p.y,10,10));
+  sctx.fillStyle='red'; sctx.fillRect(food.x,food.y,10,10);
+  let head={x:snake[0].x+dx,y:snake[0].y+dy}; snake.unshift(head);
+  if(head.x===food.x && head.y===food.y){ sScore++; updateSnakeScore(); food={x:Math.floor(Math.random()*32)*10,y:Math.floor(Math.random()*32)*10}; }
+  else snake.pop();
+  if(head.x<0||head.y<0||head.x>=320||head.y>=320){ saveScore('Snake', sScore); resetSnake(); }
+}
+setInterval(snakeLoop,100);
+
+// controls
+window.addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp'){dx=0;dy=-10}
+  if(e.key==='ArrowDown'){dx=0;dy=10}
+  if(e.key==='ArrowLeft'){dx=-10;dy=0}
+  if(e.key==='ArrowRight'){dx=10;dy=0}
+});
+
+// ===== Click Game =====
+let cScore=0;
+function startClickGame(){
+  if(!currentUser){ alert('Login first'); return; }
+  cScore=0; document.getElementById('clickScore').innerText='Score: 0';
+  let playing=true;
+
+  const gameArea = document.getElementById('games');
+
+  function handler(){ 
+    if(playing){ 
+      cScore++; 
+      document.getElementById('clickScore').innerText='Score: '+cScore; 
+    }
+  }
+
+  gameArea.addEventListener('click', handler);
+
+  setTimeout(()=>{
+    playing=false; 
+    gameArea.removeEventListener('click', handler);
+    saveScore('Click', cScore); 
+    alert('Score: '+cScore);
+  },5000);
+}
+  cScore=0; document.getElementById('clickScore').innerText='Score: 0';
+  let playing=true;
+  const handler=()=>{ if(playing){ cScore++; document.getElementById('clickScore').innerText='Score: '+cScore; }};
+  document.addEventListener('click', handler);
+  setTimeout(()=>{ playing=false; document.removeEventListener('click', handler); saveScore('Click', cScore); alert('Score: '+cScore); },5000);
+}
+
+// ===== Dodge Game =====
+const dc = document.getElementById('dodge');
+const dctx = dc.getContext('2d');
+let player={x:150,y:280}, blocks=[], dScore=0;
+function dodgeLoop(){
+  dctx.clearRect(0,0,320,320);
+  dctx.fillStyle='white'; dctx.fillRect(player.x,player.y,15,15);
+  if(Math.random()<0.05) blocks.push({x:Math.random()*300,y:0});
+  blocks.forEach(b=>{ b.y+=3; dctx.fillRect(b.x,b.y,10,10);
+    if(b.y>320){ dScore++; document.getElementById('dodgeScore').innerText='Score: '+dScore }
+    if(b.x<player.x+15 && b.x+10>player.x && b.y<player.y+15 && b.y+10>player.y){ saveScore('Dodge', dScore); blocks=[]; dScore=0; }
+  });
+}
+setInterval(dodgeLoop,30);
+
+window.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft') player.x-=15;
+  if(e.key==='ArrowRight') player.x+=15;
+});
+</script>
+</body>
+</html>
